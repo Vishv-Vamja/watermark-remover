@@ -270,8 +270,8 @@ function smart(x0,y0,x1,y1){
   for(let y=0;y<eh;y++){const row=[0,0,0,0];for(let x=0;x<ew;x++){const j=y*ew+x,i=((y+ey0)*W+x+ex0)*4,u=ex&&ex[j]?0:1;for(let c=0;c<3;c++)row[c]+=d[i+c]*u;row[3]+=u;for(let c=0;c<4;c++)S[c][(y+1)*E+x+1]=S[c][y*E+x+1]+row[c]}}
   const m=new Uint8Array(N),dv=new Float32Array(N);
   for(let Y=0;Y<eh;Y++)for(let X=0;X<ew;X++){const a0=Math.max(0,X-k),b0=Math.max(0,Y-k),a1=Math.min(ew,X+k+1),b1=Math.min(eh,Y+k+1),q=c=>S[c][b1*E+a1]-S[c][b0*E+a1]-S[c][b1*E+a0]+S[c][b0*E+a0],n=q(3);if(n<4)continue;
-   const i=((Y+ey0)*W+X+ex0)*4,dl=[0,1,2].map(c=>d[i+c]-q(c)/n),av=(dl[0]+dl[1]+dl[2])/3,gr=Math.max(Math.abs(dl[0]-av),Math.abs(dl[1]-av),Math.abs(dl[2]-av));
-   if(Math.abs(av)>thr&&gr<Math.max(10,Math.abs(av)*.5)&&(!pol||av*pol>0)){m[Y*ew+X]=1;dv[Y*ew+X]=av}}return{m,dv}};
+   const i=((Y+ey0)*W+X+ex0)*4,mn=[0,1,2].map(c=>q(c)/n),dl=[0,1,2].map(c=>d[i+c]-mn[c]),av=(dl[0]+dl[1]+dl[2])/3,al=[0,1,2].map(c=>av>0?dl[c]/Math.max(12,255-mn[c]):-dl[c]/Math.max(12,mn[c])),am=(al[0]+al[1]+al[2])/3,sp=Math.max(...al)-Math.min(...al);
+   if(Math.abs(av)>thr&&am>.04&&sp<Math.max(.14,am*.6)&&(!pol||av*pol>0)){m[Y*ew+X]=1;dv[Y*ew+X]=av}}return{m,dv}};
  const p1=pass(null,0);let sp=0,sn=0;for(let j=0;j<N;j++)if(p1.m[j]){if(p1.dv[j]>0)sp+=p1.dv[j];else sn-=p1.dv[j]}
  const pol=sp>=sn?1:-1,ex=new Uint8Array(N);for(let j=0;j<N;j++)ex[j]=p1.m[j]&&p1.dv[j]*pol>0?1:0;
  const p2=pass(dilB(ex,ew,eh,2),pol).m;
