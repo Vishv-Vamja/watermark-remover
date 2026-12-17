@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watermark remover</title>
+<meta name="claude:search" content="A free watermark remover that runs entirely in the browser. Upload or paste a photo, paint or box over a watermark, logo, date stamp or text, and the tool fills it in from the surrounding picture. The cleaned image downloads at its original full resolution as a lossless PNG or maximum-quality JPG. Similar to an inpainting or object-eraser photo tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3ede8);--mute:light-dark(#5b5451,#b4aaa4);--acc:#ff4a1c;--line:light-dark(#e4dfdc,#302622);--stage:light-dark(#191312,#060403);--soft:light-dark(#f5f2f0,#1d1613)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}
+.in{max-width:1240px;margin:0 auto;padding:0 20px}
+button,.btn{font:600 15px/1 "Instrument Sans",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--ink);color:var(--bg)}
+.top .in{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font:800 24px/1 "Sofia Sans Condensed",sans-serif}
+.logo i{width:26px;height:26px;border-radius:7px;background:var(--acc);display:block;position:relative}
+.logo i::after{content:"";position:absolute;inset:7px;border:3px solid var(--bg);border-radius:50%}
+.top small{font-size:14px;opacity:.8}
+.hero{padding:34px 0 22px}
+.hero h1{font-size:clamp(38px,6vw,64px);max-width:18ch}
+.hero p{margin:12px 0 0;max-width:62ch;color:var(--mute);font-size:17px}
+</style>
+<header class="top"><div class="in"><div class="logo"><i></i>Watermark remover</div><small>Free forever · works in your browser · no sign-up</small></div></header>
+<section class="hero"><div class="in">
+<h1>Remove watermarks, keep full HD quality</h1>
+<p>Upload a photo, paint over the watermark, logo, text or date stamp, and press Remove. The gap is rebuilt from the picture around it. Your image never leaves your device, and it downloads at its original resolution.</p>
+</div></section>
+
+<style>
+.tool .in{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+@media(max-width:900px){.tool .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.wrap{height:56vh;min-height:280px}}
+.wrap{background:var(--stage);border-radius:16px;height:min(72vh,760px);min-height:340px;overflow:auto;display:flex;position:relative}
+.stage{margin:auto;position:relative;line-height:0;display:none}
+.stage canvas{display:block}
+#ov{position:absolute;inset:0;width:100%;height:100%;opacity:.55;touch-action:none;cursor:none}
+.band{position:absolute;border:2px dashed #fff;outline:1px solid #000;display:none;pointer-events:none}
+.cur{position:absolute;border:2px solid #fff;box-shadow:0 0 0 1px #000;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+.drop{margin:auto;text-align:center;color:#f3ede8;padding:24px;display:grid;justify-items:center;gap:14px}
+.drop svg{width:min(240px,50vw);height:auto}
+.drop h2{font-size:clamp(26px,4vw,38px)}
+.drop p{margin:0;color:#b9afa9;max-width:40ch}
+.drop .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.drop .btn,.drop button{border-color:#f3ede8;color:#f3ede8}
+.drop .pri{background:var(--acc);border-color:var(--acc);color:#111}
+.wrap.over{outline:4px dashed var(--acc);outline-offset:-10px}
+.busy{position:absolute;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;color:#fff;font-weight:600}
+.panel{background:var(--acc);color:#111;border-radius:16px;padding:18px;display:grid;gap:16px}
+.panel h3{font-size:22px}
+.panel label.t{font-size:14px;font-weight:600;display:flex;justify-content:space-between}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{min-height:44px;border:2px solid #111;border-radius:10px;display:grid;place-items:center;font-weight:600;font-size:14px;cursor:pointer;text-align:center;padding:4px}
+.seg input:checked+label{background:#111;color:#ff4a1c}
+.seg input:focus-visible+label{outline:3px solid #fff}
+.panel input[type=range]{width:100%;accent-color:#111;height:28px}
+.panel button,.panel .btn{border-color:#111;color:#111;width:100%}
+.panel .go{background:#111;color:#fff;font-size:17px;min-height:52px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bar{height:8px;background:rgba(0,0,0,.2);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#111;transition:width .2s}
+#msg{font-size:14px;font-weight:500;min-height:21px;margin:0}
+.info{font-size:13px;margin:0}
+.hint{font-size:13px;margin:0;opacity:.85}
+.sep{border-top:2px solid rgba(0,0,0,.25)}
+</style>
+<section class="tool"><div class="in">
+ <div class="wrap" id="wrap">
+  <div class="drop" id="drop">
+   <svg viewBox="0 0 240 160" aria-hidden="true"><rect x="8" y="8" width="224" height="144" rx="12" fill="#2a201d"/><path d="M8 120 70 64l46 40 34-26 82 62v0a12 12 0 0 1-12 12H20a12 12 0 0 1-12-12Z" fill="#4a3a34"/><circle cx="180" cy="44" r="16" fill="#ff4a1c"/><text x="120" y="92" text-anchor="middle" font-family="Arial" font-weight="700" font-size="26" fill="#fff" fill-opacity=".55" transform="rotate(-14 120 88)">© WATERMARK</text><path d="M36 128 204 40" stroke="#ff4a1c" stroke-width="8" stroke-linecap="round"/></svg>
+   <h2>Drop an image here</h2>
+   <p>JPG, PNG or WebP at any size. You can also paste with Ctrl+V.</p>
+   <div class="row"><label class="btn pri" for="file">Choose image</label><button id="sample" type="button">Try a sample</button></div>
+  </div>
+  <div class="stage" id="stage"><canvas id="base"></canvas><canvas id="ov"></canvas><div class="band" id="band"></div><div class="cur" id="cur"></div></div>
+  <div class="busy" id="busy">Removing…</div>
+ </div>
+ <aside class="panel" aria-label="Controls">
+  <h3>1 · Mark the watermark</h3>
+  <div class="seg" role="radiogroup" aria-label="Tool">
+   <input type="radio" name="tool" id="t-brush" value="brush" checked><label for="t-brush">Brush (B)</label>
+   <input type="radio" name="tool" id="t-smart" value="smart"><label for="t-smart">Smart text box (S)</label>
+   <input type="radio" name="tool" id="t-box" value="box"><label for="t-box">Box (R)</label>
+   <input type="radio" name="tool" id="t-erase" value="erase"><label for="t-erase">Eraser (E)</label>
+  </div>
+  <p class="hint" id="tip">Paint over the whole watermark, a little past its edges.</p>
+  <div><label class="t" for="size">Brush size <span id="sizeV">28</span></label><input type="range" id="size" min="4" max="150" value="28"></div>
+  <div><label class="t" for="sens">Text detection sensitivity <span id="sensV">55</span></label><input type="range" id="sens" min="1" max="100" value="55"></div>
+  <div><label class="t" for="zoom">Zoom <span id="zoomV">Fit</span></label><input type="range" id="zoom" min="1" max="6" step="0.25" value="1"></div>
+  <div class="two"><button id="clear" type="button">Clear marks</button><button id="cmp" type="button" title="Hold to see the original">Hold: original</button></div>
+  <div class="sep"></div>
+  <h3>2 · Remove</h3>
+  <button class="go" id="go" type="button" disabled>Remove watermark</button>
+  <div class="bar"><i id="prog"></i></div>
+  <p id="msg" role="status">Upload an image to start.</p>
+  <div class="two"><button id="undo" type="button" disabled>Undo</button><button id="reset" type="button" disabled>Start over</button></div>
+  <div class="sep"></div>
+  <h3>3 · Download in HD</h3>
+  <div class="two"><button id="png" type="button" disabled>PNG · lossless</button><button id="jpg" type="button" disabled>JPG · 100%</button></div>
+  <p class="info" id="info">Same width and height as your original.</p>
+  <label class="btn" for="file">New image</label>
+  <input type="file" id="file" accept="image/*" hidden>
+ </aside>
+</div></section>
+
+<style>
+.how{padding:44px 0 30px}
+.how h2{font-size:clamp(30px,4vw,42px);margin-bottom:18px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps div{background:var(--soft);border-radius:14px;padding:18px}
+.steps b{font:800 40px/1 "Sofia Sans Condensed",sans-serif;color:var(--acc)}
+.steps h3{font-size:24px;margin:6px 0}
+.steps p{margin:0;color:var(--mute)}
+.tips{margin:22px 0 0;padding:0 0 0 20px;color:var(--mute);max-width:80ch}
+.tips li{margin:4px 0}
+footer{border-top:1px solid var(--line);padding:20px 0 34px;color:var(--mute);font-size:14px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;place-items:center;padding:16px;z-index:9}
+.modal div{background:var(--bg);color:var(--ink);border-radius:14px;padding:16px;max-width:min(900px,100%);max-height:100%;overflow:auto;display:grid;gap:12px}
+.modal img{max-width:100%;max-height:60vh;justify-self:center}
+</style>
+<section class="how"><div class="in">
+ <h2>How it works</h2>
+ <div class="steps">
+  <div><b>1</b><h3>Upload</h3><p>Pick, drop or paste a photo. It loads into this page only; nothing is sent to a server.</p></div>
+  <div><b>2</b><h3>Mark</h3><p>Brush over the watermark, or drag a Smart text box around text so only the letters are picked up.</p></div>
+  <div><b>3</b><h3>Remove and save</h3><p>The marked area is refilled from matching texture nearby. Save as PNG or JPG at the original size.</p></div>
+ </div>
+ <ul class="tips">
+  <li>Big or busy watermarks: remove them in two or three smaller passes for a cleaner fill.</li>
+  <li>Text on a plain sky or wall: Smart text box gives the sharpest result. Raise sensitivity if letters are missed.</li>
+  <li>Logos in a corner or date stamps: use Box.</li>
+  <li>Hold “Hold: original” to compare, and Undo (Ctrl+Z) to step back.</li>
+ </ul>
+</div></section>
+<footer><div class="in">Use this tool on your own photos or images you have the right to edit. All processing runs in your browser, so it is free with no limits and no API key.</div></footer>
+<div class="modal" id="modal"><div><strong id="mt">Save your image</strong><img id="mimg" alt="Cleaned image at full resolution"><span id="mx">Right-click the picture and choose “Save image as…”, or long-press it on a phone.</span><button id="mclose" type="button">Close</button></div></div>
+
+<script type="text/plain" id="wk">
+const R=3,P=49;
+self.onmessage=e=>{const d=e.data;try{const out=run(d.w,d.h,new Uint8ClampedArray(d.rgba),new Uint8Array(d.mask),d.grow);self.postMessage({type:'done',rgba:out.buffer},[out.buffer])}catch(err){self.postMessage({type:'error',msg:String(err&&err.message||err)})}};
+function dil(m,w,h,r){if(r<=0)return m;const t=new Uint8Array(w*h),o=new Uint8Array(w*h),p=new Int32Array(Math.max(w,h)+1);
+for(let y=0;y<h;y++){for(let x=0;x<w;x++)p[x+1]=p[x]+m[y*w+x];for(let x=0;x<w;x++)t[y*w+x]=p[Math.min(w,x+r+1)]-p[Math.max(0,x-r)]>0?1:0}
+for(let x=0;x<w;x++){for(let y=0;y<h;y++)p[y+1]=p[y]+t[y*w+x];for(let y=0;y<h;y++)o[y*w+x]=p[Math.min(h,y+r+1)]-p[Math.max(0,y-r)]>0?1:0}return o}
+function maxDist(m,w,h){const d=new Int32Array(w*h);let mx=0;
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!m[i]){d[i]=0;continue}let v=1e9;if(x>0)v=Math.min(v,d[i-1]+1);if(y>0){v=Math.min(v,d[i-w]+1);if(x>0)v=Math.min(v,d[i-w-1]+1);if(x<w-1)v=Math.min(v,d[i-w+1]+1)}if(x===0||y===0||x===w-1||y===h-1)v=Math.min(v,1e9);d[i]=v}
+for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const i=y*w+x;if(!m[i])continue;let v=d[i];if(x<w-1)v=Math.min(v,d[i+1]+1);if(y<h-1){v=Math.min(v,d[i+w]+1);if(x<w-1)v=Math.min(v,d[i+w+1]+1);if(x>0)v=Math.min(v,d[i+w-1]+1)}d[i]=v;if(v>mx)mx=v}return mx}
+function down(L){const w=L.w,h=L.h,W2=(w+1)>>1,H2=(h+1)>>1,img=new Float32Array(W2*H2*3),hole=new Uint8Array(W2*H2);
+for(let y=0;y<H2;y++)for(let x=0;x<W2;x++){let n=0,r=0,g=0,b=0,hh=0;for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){const X=2*x+dx,Y=2*y+dy;if(X>=w||Y>=h)continue;const i=Y*w+X;if(L.hole[i]){hh=1;continue}r+=L.img[i*3];g+=L.img[i*3+1];b+=L.img[i*3+2];n++}
+const o=y*W2+x;hole[o]=hh;if(n){img[o*3]=r/n;img[o*3+1]=g/n;img[o*3+2]=b/n}}return{w:W2,h:H2,img,hole}}
+function prep(L){const w=L.w,h=L.h,hd=dil(L.hole,w,h,R),ok=new Uint8Array(w*h),src=[],tg=dil(L.hole,w,h,R),tl=[];
+for(let y=R;y<h-R;y++)for(let x=R;x<w-R;x++){const i=y*w+x;if(!hd[i]){ok[i]=1;src.push(i)}}
+for(let i=0;i<w*h;i++)if(tg[i])tl.push(i);L.ok=ok;L.src=Int32Array.from(src);L.isT=tg;L.tl=Int32Array.from(tl);L.nnf=new Int32Array(w*h);L.d=new Float32Array(w*h)}
+function fill(L){const w=L.w,h=L.h,m=L.hole.slice(),img=L.img;let left=0;for(let i=0;i<w*h;i++)left+=m[i];
+while(left>0){const ch=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!m[i])continue;let n=0,r=0,g=0,b=0;
+for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(m[j])continue;r+=img[j*3];g+=img[j*3+1];b+=img[j*3+2];n++}
+if(n)ch.push(i,r/n,g/n,b/n)}if(!ch.length)break;for(let k=0;k<ch.length;k+=4){const i=ch[k];img[i*3]=ch[k+1];img[i*3+1]=ch[k+2];img[i*3+2]=ch[k+3];m[i]=0;left--}}}
+function dist(L,t,s,best){const w=L.w,h=L.h,img=L.img,tx=t%w,ty=(t/w)|0,sx=s%w,sy=(s/w)|0;let d=0,n=0;
+for(let dy=-R;dy<=R;dy++){const yy=ty+dy;if(yy<0||yy>=h)continue;const ro=yy*w,so=(sy+dy)*w+sx;
+for(let dx=-R;dx<=R;dx++){const xx=tx+dx;if(xx<0||xx>=w)continue;const a=(ro+xx)*3,b=(so+dx)*3,e0=img[a]-img[b],e1=img[a+1]-img[b+1],e2=img[a+2]-img[b+2];d+=e0*e0+e1*e1+e2*e2;n++}
+if(d>best)return Infinity}return d*P/n}
+function pm(L,passes){const w=L.w,h=L.h,tl=L.tl,nnf=L.nnf,d=L.d,ok=L.ok,isT=L.isT,src=L.src;
+for(let k=0;k<tl.length;k++){const t=tl[k];d[t]=dist(L,t,nnf[t],Infinity)}
+const tryS=(t,s)=>{const v=dist(L,t,s,d[t]);if(v<d[t]){d[t]=v;nnf[t]=s}};
+for(let p=0;p<passes;p++){const rev=p&1,st=rev?-1:1;
+for(let k0=0;k0<tl.length;k0++){const t=tl[rev?tl.length-1-k0:k0],x=t%w,y=(t/w)|0;
+const nx=x-st;if(nx>=0&&nx<w&&isT[t-st]){const s=nnf[t-st],sx=s%w+st;if(sx>=0&&sx<w){const c=s+st;if(ok[c]&&c!==nnf[t])tryS(t,c)}}
+const ny=y-st;if(ny>=0&&ny<h&&isT[t-st*w]){const c=nnf[t-st*w]+st*w;if(c>=0&&c<w*h&&ok[c]&&c!==nnf[t])tryS(t,c)}
+let rad=Math.max(w,h);const bx=nnf[t]%w,by=(nnf[t]/w)|0;
+while(rad>=1){const rx=Math.min(w-1-R,Math.max(R,bx+Math.round((Math.random()*2-1)*rad))),ry=Math.min(h-1-R,Math.max(R,by+Math.round((Math.random()*2-1)*rad))),c=ry*w+rx;if(ok[c])tryS(t,c);rad>>=1}
+if(!ok[nnf[t]]){nnf[t]=src[(Math.random()*src.length)|0];d[t]=dist(L,t,nnf[t],Infinity)}}}}
+function vote(L){const w=L.w,h=L.h,tl=L.tl,nnf=L.nnf,d=L.d,hole=L.hole,img=L.img,acc=new Float32Array(w*h*3),ws=new Float32Array(w*h);
+const ns=Math.min(tl.length,4000),smp=new Float32Array(ns);for(let i=0;i<ns;i++)smp[i]=d[tl[(Math.random()*tl.length)|0]]/P;smp.sort();const s2=Math.max(smp[(ns*0.5)|0]||1,1);
+for(let k=0;k<tl.length;k++){const t=tl[k],tx=t%w,ty=(t/w)|0,s=nnf[t],sx=s%w,sy=(s/w)|0,wt=Math.exp(-(d[t]/P)/(2*s2))+1e-4;
+for(let dy=-R;dy<=R;dy++){const yy=ty+dy;if(yy<0||yy>=h)continue;for(let dx=-R;dx<=R;dx++){const xx=tx+dx;if(xx<0||xx>=w)continue;const p=yy*w+xx;if(!hole[p])continue;const q=((sy+dy)*w+sx+dx)*3;acc[p*3]+=wt*img[q];acc[p*3+1]+=wt*img[q+1];acc[p*3+2]+=wt*img[q+2];ws[p]+=wt}}}
+for(let p=0;p<w*h;p++)if(hole[p]&&ws[p]>0){img[p*3]=acc[p*3]/ws[p];img[p*3+1]=acc[p*3+1]/ws[p];img[p*3+2]=acc[p*3+2]/ws[p]}}
+function run(w,h,rgba,mask,grow){mask=dil(mask,w,h,grow);const img=new Float32Array(w*h*3);for(let i=0;i<w*h;i++){img[i*3]=rgba[i*4];img[i*3+1]=rgba[i*4+1];img[i*3+2]=rgba[i*4+2]}
+const Ls=[{w,h,img,hole:mask}];prep(Ls[0]);if(!Ls[0].src.length)throw new Error('The marked area is too large for this crop. Mark a smaller part and try again.');
+while(Ls.length<9){const L=Ls[Ls.length-1];if(Math.min(L.w,L.h)<36||maxDist(L.hole,L.w,L.h)<=2)break;const D=down(L);prep(D);if(D.src.length<80)break;Ls.push(D)}
+const n=Ls.length,plan=Ls.map((L,i)=>i===n-1?8:i===0?3:4);let tot=0,done=0;Ls.forEach((L,i)=>tot+=L.tl.length*plan[i]);
+const top=Ls[n-1];fill(top);for(let k=0;k<top.tl.length;k++)top.nnf[top.tl[k]]=top.src[(Math.random()*top.src.length)|0];
+for(let li=n-1;li>=0;li--){const L=Ls[li];
+if(li<n-1){const C=Ls[li+1];for(let p=0;p<L.w*L.h;p++){if(!L.hole[p])continue;const x=p%L.w,y=(p/L.w)|0,c=Math.min(C.h-1,y>>1)*C.w+Math.min(C.w-1,x>>1);L.img[p*3]=C.img[c*3];L.img[p*3+1]=C.img[c*3+1];L.img[p*3+2]=C.img[c*3+2]}
+for(let k=0;k<L.tl.length;k++){const t=L.tl[k],x=t%L.w,y=(t/L.w)|0,c=Math.min(C.h-1,y>>1)*C.w+Math.min(C.w-1,x>>1);let s=-1;
+if(C.isT[c]){const cs=C.nnf[c];let sx=(cs%C.w)*2+(x&1),sy=((cs/C.w)|0)*2+(y&1);sx=Math.min(L.w-1-R,Math.max(R,sx));sy=Math.min(L.h-1-R,Math.max(R,sy));s=sy*L.w+sx;if(!L.ok[s])s=-1}
+L.nnf[t]=s<0?L.src[(Math.random()*L.src.length)|0]:s}}
+for(let it=0;it<plan[li];it++){pm(L,li===n-1&&it===0?4:2);vote(L);done+=L.tl.length;self.postMessage({type:'progress',p:done/tot})}}
+const out=new Uint8ClampedArray(rgba);for(let i=0;i<w*h;i++)if(mask[i]){out[i*4]=Math.round(img[i*3]);out[i*4+1]=Math.round(img[i*3+1]);out[i*4+2]=Math.round(img[i*3+2]);out[i*4+3]=255}return out}
+</script>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const base=$('base'),ov=$('ov'),wrap=$('wrap'),stage=$('stage'),band=$('band'),cur=$('cur');
+const bctx=base.getContext('2d',{willReadFrequently:true}),octx=ov.getContext('2d',{willReadFrequently:true});
+let W=0,H=0,img=null,orig=null,name='image',hist=[],busy=false,tool='brush',drawing=false,last=null,box=null,marked=false,dl=null,cmpOn=false;
+const inClaude=!!(window.claude&&window.claude.use);
+if(inClaude)window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+const worker=new Worker(URL.createObjectURL(new Blob([$('wk').textContent],{type:'text/javascript'})));
+const tips={brush:'Paint over the whole watermark, a little past its edges.',smart:'Drag a box around text or a logo. Only the letters inside are marked. Add with Brush if any are missed.',box:'Drag a box to mark everything inside it. Good for corner logos and date stamps.',erase:'Paint to remove marks you did not mean to make.'};
+const say=t=>{$('msg').textContent=t};
+const prog=p=>{$('prog').style.width=Math.round(p*100)+'%'};
+function sync(){$('go').disabled=!W||busy||!marked;$('undo').disabled=busy||!hist.length;$('reset').disabled=busy||!W;$('png').disabled=$('jpg').disabled=busy||!W;$('clear').disabled=!marked}
+
+function layout(){if(!W)return;const z=+$('zoom').value,aw=wrap.clientWidth-24,ah=wrap.clientHeight-24,fit=Math.min(aw/W,ah/H,2);base.style.width=Math.max(40,W*fit*z)+'px';$('zoomV').textContent=z===1?'Fit':z+'×'}
+const ro=new ResizeObserver(layout);ro.observe(wrap);
+
+function setup(im,fname){
+ const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;
+ if(!w||!h){say('That image could not be read.');return}
+ if(w*h>60e6){say('This image is over 60 megapixels, too big for the browser. Please resize it first.');return}
+ W=w;H=h;base.width=ov.width=W;base.height=ov.height=H;bctx.drawImage(im,0,0);img=bctx.getImageData(0,0,W,H);orig=new ImageData(new Uint8ClampedArray(img.data),W,H);
+ octx.clearRect(0,0,W,H);marked=false;hist=[];name=(fname||'image').replace(/\.[^.]+$/,'').replace(/[^\w\- ]+/g,'').trim()||'image';
+ $('drop').style.display='none';stage.style.display='block';$('zoom').value=1;layout();prog(0);
+ $('info').textContent=W+' × '+H+' px. Downloads keep exactly this size.';say('Now mark the watermark.');sync()}
+function loadFile(f){
+ if(!f)return;if(f.type&&!/^image\//.test(f.type)){say('Please choose an image file.');return}
+ const u=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{setup(im,f.name);URL.revokeObjectURL(u)};im.onerror=()=>{say('This format is not supported by your browser. Try JPG, PNG or WebP.');URL.revokeObjectURL(u)};im.src=u}
+$('file').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
+wrap.addEventListener('dragover',e=>{e.preventDefault();wrap.classList.add('over')});
+wrap.addEventListener('dragleave',()=>wrap.classList.remove('over'));
+wrap.addEventListener('drop',e=>{e.preventDefault();wrap.classList.remove('over');loadFile(e.dataTransfer.files[0])});
+addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it)loadFile(it.getAsFile())});
+
+$('sample').addEventListener('click',()=>{
+ const c=document.createElement('canvas');c.width=1600;c.height=1000;const x=c.getContext('2d');
+ let g=x.createLinearGradient(0,0,0,620);g.addColorStop(0,'#3f7fc4');g.addColorStop(1,'#f6c48a');x.fillStyle=g;x.fillRect(0,0,1600,620);
+ x.fillStyle='#ffe7b0';x.beginPath();x.arc(1180,430,70,0,7);x.fill();
+ const hills=[[0,520,'#5a6f86'],[0,580,'#3c5166'],[0,640,'#24374a']];
+ hills.forEach(([_,y,col],k)=>{x.fillStyle=col;x.beginPath();x.moveTo(0,1000);for(let i=0;i<=1600;i+=40)x.lineTo(i,y-90*Math.sin(i/(210+k*60)+k)-40*Math.sin(i/73+k*2));x.lineTo(1600,1000);x.fill()});
+ g=x.createLinearGradient(0,700,0,1000);g.addColorStop(0,'#2f5a73');g.addColorStop(1,'#0f2635');x.fillStyle=g;x.fillRect(0,720,1600,280);
+ for(let i=0;i<500;i++){x.fillStyle='rgba(255,230,190,'+(Math.random()*.25)+')';x.fillRect(Math.random()*1600,720+Math.random()*280,20+Math.random()*60,2)}
+ x.save();x.translate(800,480);x.rotate(-.18);x.font='bold 128px Arial';x.textAlign='center';x.fillStyle='rgba(255,255,255,.5)';x.fillText('© SAMPLE STOCK',0,40);x.restore();
+ x.font='bold 30px Arial';x.fillStyle='rgba(255,255,255,.85)';x.textAlign='right';x.fillText('photo-sample.com',1570,965);
+ setup(c,'sample-photo.png');say('Sample loaded. Try Smart text box around the big text, and Box on the corner label.')});
+
+function pt(e){const r=ov.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height,cx:e.clientX-r.left,cy:e.clientY-r.top,k:W/r.width}}
+function stroke(a,b){octx.save();octx.globalCompositeOperation=tool==='erase'?'destination-out':'source-over';octx.strokeStyle=octx.fillStyle='#ff4a1c';octx.lineCap=octx.lineJoin='round';octx.lineWidth=+$('size').value*b.k;octx.beginPath();octx.moveTo(a.x,a.y);octx.lineTo(b.x+.01,b.y);octx.stroke();octx.restore();if(tool!=='erase')marked=true}
+function showCur(p){if(tool==='brush'||tool==='erase'){const s=+$('size').value;cur.style.display='block';cur.style.width=cur.style.height=s+'px';cur.style.left=p.cx+'px';cur.style.top=p.cy+'px'}else cur.style.display='none'}
+ov.addEventListener('pointerdown',e=>{if(!W||busy)return;e.preventDefault();ov.setPointerCapture(e.pointerId);const p=pt(e);
+ if(tool==='brush'||tool==='erase'){drawing=true;last=p;stroke(p,p)}else{box=p;Object.assign(band.style,{display:'block',left:p.cx+'px',top:p.cy+'px',width:'0',height:'0'})}});
+ov.addEventListener('pointermove',e=>{if(!W)return;const p=pt(e);showCur(p);
+ if(drawing){stroke(last,p);last=p}
+ else if(box){Object.assign(band.style,{left:Math.min(box.cx,p.cx)+'px',top:Math.min(box.cy,p.cy)+'px',width:Math.abs(p.cx-box.cx)+'px',height:Math.abs(p.cy-box.cy)+'px'})}});
+function end(e){if(drawing){drawing=false;sync()}
+ if(box){const p=pt(e),x0=Math.max(0,Math.floor(Math.min(box.x,p.x))),y0=Math.max(0,Math.floor(Math.min(box.y,p.y))),x1=Math.min(W,Math.ceil(Math.max(box.x,p.x))),y1=Math.min(H,Math.ceil(Math.max(box.y,p.y)));box=null;band.style.display='none';
+  if(x1-x0>=3&&y1-y0>=3){if(tool==='box'){octx.fillStyle='#ff4a1c';octx.fillRect(x0,y0,x1-x0,y1-y0);marked=true}else{const n=smart(x0,y0,x1,y1);say(n?'Picked up '+n.toLocaleString()+' pixels of text. Add more with Brush if needed.':'Nothing stood out in that box. Raise sensitivity or use Box.')}}sync()}}
+ov.addEventListener('pointerup',end);ov.addEventListener('pointercancel',end);
+ov.addEventListener('pointerleave',()=>{cur.style.display='none'});
+
+function smart(x0,y0,x1,y1){
+ const bw=x1-x0,bh=y1-y0,k=Math.max(4,Math.min(48,Math.round(Math.min(bw,bh)/4))),ex0=Math.max(0,x0-k),ey0=Math.max(0,y0-k),ex1=Math.min(W,x1+k),ey1=Math.min(H,y1+k),ew=ex1-ex0,eh=ey1-ey0,d=img.data,E=ew+1,N=ew*eh;
+ const thr=4+(100-+$('sens').value)*.5;
+ const pass=(ex,pol)=>{const S=[0,1,2,3].map(()=>new Float64Array(E*(eh+1)));
+  for(let y=0;y<eh;y++){const row=[0,0,0,0];for(let x=0;x<ew;x++){const j=y*ew+x,i=((y+ey0)*W+x+ex0)*4,u=ex&&ex[j]?0:1;for(let c=0;c<3;c++)row[c]+=d[i+c]*u;row[3]+=u;for(let c=0;c<4;c++)S[c][(y+1)*E+x+1]=S[c][y*E+x+1]+row[c]}}
+  const m=new Uint8Array(N),dv=new Float32Array(N);
+  for(let Y=0;Y<eh;Y++)for(let X=0;X<ew;X++){const a0=Math.max(0,X-k),b0=Math.max(0,Y-k),a1=Math.min(ew,X+k+1),b1=Math.min(eh,Y+k+1),q=c=>S[c][b1*E+a1]-S[c][b0*E+a1]-S[c][b1*E+a0]+S[c][b0*E+a0],n=q(3);if(n<4)continue;
+   const i=((Y+ey0)*W+X+ex0)*4,dl=[0,1,2].map(c=>d[i+c]-q(c)/n),av=(dl[0]+dl[1]+dl[2])/3,gr=Math.max(Math.abs(dl[0]-av),Math.abs(dl[1]-av),Math.abs(dl[2]-av));
+   if(Math.abs(av)>thr&&gr<Math.max(10,Math.abs(av)*.5)&&(!pol||av*pol>0)){m[Y*ew+X]=1;dv[Y*ew+X]=av}}return{m,dv}};
+ const p1=pass(null,0);let sp=0,sn=0;for(let j=0;j<N;j++)if(p1.m[j]){if(p1.dv[j]>0)sp+=p1.dv[j];else sn-=p1.dv[j]}
+ const pol=sp>=sn?1:-1,ex=new Uint8Array(N);for(let j=0;j<N;j++)ex[j]=p1.m[j]&&p1.dv[j]*pol>0?1:0;
+ const p2=pass(dilB(ex,ew,eh,2),pol).m;
+ const lab=new Int32Array(N),st=[];let id=0;
+ for(let j=0;j<N;j++){if(!p2[j]||lab[j])continue;id++;const comp=[j];lab[j]=id;st.push(j);while(st.length){const c=st.pop(),cx=c%ew,cy=(c/ew)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=cx+dx,Y=cy+dy;if(X<0||Y<0||X>=ew||Y>=eh)continue;const o=Y*ew+X;if(p2[o]&&!lab[o]){lab[o]=id;st.push(o);comp.push(o)}}}
+  if(comp.length<16)for(const o of comp)p2[o]=0}
+ const m=new Uint8Array(bw*bh);for(let y=0;y<bh;y++)for(let x=0;x<bw;x++)m[y*bw+x]=p2[(y+y0-ey0)*ew+x+x0-ex0];
+ const o=dilB(m,bw,bh,2);
+ const od=octx.getImageData(x0,y0,bw,bh);let n=0;for(let i=0;i<bw*bh;i++)if(o[i]){od.data[i*4]=255;od.data[i*4+1]=74;od.data[i*4+2]=28;od.data[i*4+3]=255;n++}
+ octx.putImageData(od,x0,y0);if(n)marked=true;return n}
+
+function dilB(m,w,h,r){const t=new Uint8Array(w*h),o=new Uint8Array(w*h),p=new Int32Array(Math.max(w,h)+1);for(let y=0;y<h;y++){for(let x=0;x<w;x++)p[x+1]=p[x]+m[y*w+x];for(let x=0;x<w;x++)t[y*w+x]=p[Math.min(w,x+r+1)]-p[Math.max(0,x-r)]>0?1:0}for(let x=0;x<w;x++){for(let y=0;y<h;y++)p[y+1]=p[y]+t[y*w+x];for(let y=0;y<h;y++)o[y*w+x]=p[Math.min(h,y+r+1)]-p[Math.max(0,y-r)]>0?1:0}return o}
+function region(x,y,w,h){const o=new Uint8ClampedArray(w*h*4);for(let r=0;r<h;r++)o.set(img.data.subarray(((y+r)*W+x)*4,((y+r)*W+x+w)*4),r*w*4);return o}
+function put(x,y,w,h,data){for(let r=0;r<h;r++)img.data.set(data.subarray(r*w*4,(r+1)*w*4),((y+r)*W+x)*4);bctx.putImageData(new ImageData(data,w,h),x,y)}
+function removeWM(){
+ if(!W||busy||!marked)return;const a=octx.getImageData(0,0,W,H).data;let x0=W,y0=H,x1=-1,y1=-1;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(a[(y*W+x)*4+3]>40){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+ if(x1<0){marked=false;sync();say('Mark the watermark first.');return}
+ const pad=Math.round(Math.min(360,Math.max(48,Math.max(x1-x0,y1-y0)*.6))),cx=Math.max(0,x0-pad),cy=Math.max(0,y0-pad),cw=Math.min(W,x1+pad+1)-cx,ch=Math.min(H,y1+pad+1)-cy;
+ const mask=new Uint8Array(cw*ch);for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)mask[y*cw+x]=a[((y+cy)*W+x+cx)*4+3]>40?1:0;
+ const before=region(cx,cy,cw,ch),send=before.slice();
+ busy=true;$('busy').style.display='grid';prog(0);say('Removing… this can take a few seconds on large areas.');sync();const t0=performance.now();
+ worker.onmessage=e=>{const m=e.data;if(m.type==='progress'){prog(m.p);return}
+  busy=false;$('busy').style.display='none';
+  if(m.type==='done'){hist.push({x:cx,y:cy,w:cw,h:ch,data:before});if(hist.length>25)hist.shift();put(cx,cy,cw,ch,new Uint8ClampedArray(m.rgba));octx.clearRect(0,0,W,H);marked=false;prog(1);say('Done in '+((performance.now()-t0)/1000).toFixed(1)+' s. Mark any leftovers and remove again, or download.')}
+  else{prog(0);say(m.msg)}sync()};
+ worker.postMessage({w:cw,h:ch,rgba:send.buffer,mask:mask.buffer,grow:2},[send.buffer,mask.buffer])}
+$('go').addEventListener('click',removeWM);
+function undo(){if(busy||!hist.length)return;const s=hist.pop();put(s.x,s.y,s.w,s.h,s.data);say('Undone.');sync()}
+$('undo').addEventListener('click',undo);
+$('reset').addEventListener('click',()=>{if(!W||busy)return;img=new ImageData(new Uint8ClampedArray(orig.data),W,H);bctx.putImageData(img,0,0);octx.clearRect(0,0,W,H);hist=[];marked=false;prog(0);say('Back to the original image.');sync()});
+$('clear').addEventListener('click',()=>{octx.clearRect(0,0,W,H);marked=false;sync()});
+const cmp=on=>{if(!W||busy||cmpOn===on)return;cmpOn=on;bctx.putImageData(on?orig:img,0,0);ov.style.visibility=on?'hidden':'visible';$('cmp').textContent=on?'Showing original':'Hold: original'};
+$('cmp').addEventListener('pointerdown',()=>cmp(true));['pointerup','pointerleave','pointercancel','blur'].forEach(ev=>$('cmp').addEventListener(ev,()=>cmp(false)));
+document.querySelectorAll('input[name=tool]').forEach(r=>r.addEventListener('change',()=>{tool=r.value;$('tip').textContent=tips[tool];ov.style.cursor=tool==='box'||tool==='smart'?'crosshair':'none'}));
+const setTool=v=>{const r=$('t-'+v);r.checked=true;r.dispatchEvent(new Event('change'))};
+$('size').addEventListener('input',()=>{$('sizeV').textContent=$('size').value});
+$('sens').addEventListener('input',()=>{$('sensV').textContent=$('sens').value});
+$('zoom').addEventListener('input',layout);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='radio'&&e.target.type!=='range')return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}if(e.ctrlKey||e.metaKey||e.altKey)return;
+ const k=e.key.toLowerCase();if(k==='b')setTool('brush');else if(k==='s')setTool('smart');else if(k==='r')setTool('box');else if(k==='e')setTool('erase');
+ else if(k==='['||k===']'){const s=$('size');s.value=+s.value+(k===']'?6:-6);s.dispatchEvent(new Event('input'))}else if(k==='enter'&&marked&&e.target.tagName!=='BUTTON')removeWM()});
+
+function blobOf(type){return new Promise(r=>base.toBlob(r,type,type==='image/jpeg'?1:undefined))}
+async function save(type){
+ if(!W||busy)return;cmp(false);const ext=type==='image/png'?'png':'jpg',fn=name+'-no-watermark.'+ext,blob=await blobOf(type);
+ if(!blob){say('Could not create the file. Try PNG.');return}
+ if(inClaude){if(dl){try{await dl.save({filename:fn,data:blob});say('Saved '+fn+' ('+W+' × '+H+').');return}catch(err){if(err&&err.code==='declined'){say('Download cancelled.');return}}}
+  const u=URL.createObjectURL(blob);$('mimg').src=u;$('mt').textContent=fn+' · '+W+' × '+H+' px';$('modal').style.display='grid';return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);say('Downloaded '+fn+' ('+W+' × '+H+', '+(blob.size/1048576).toFixed(1)+' MB).')}
+$('png').addEventListener('click',()=>save('image/png'));$('jpg').addEventListener('click',()=>save('image/jpeg'));
+$('mclose').addEventListener('click',()=>{$('modal').style.display='none';URL.revokeObjectURL($('mimg').src)});
+window.__wm={setup,removeWM,smart:(a,b,c,d)=>{const n=smart(a,b,c,d);sync();return n},get img(){return img},get busy(){return busy},octx};
+sync();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
